@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<title>Bill Decoder — understand your medical bill and write the letter</title>
+<meta name="description" content="Paste a US medical bill, see each line in plain English, spot common billing problems, and draft a dispute or appeal letter. Runs entirely in your browser.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <h1>Bill Decoder</h1>
+    <p class="tag">Understand a US medical bill in plain English, spot common billing problems, and draft the letter to fix them.</p>
+    <p class="privacy"><span class="dot" aria-hidden="true"></span> Runs entirely in your browser. Nothing you type is uploaded, stored, or tracked.</p>
+  </div>
+</header>
+
+<nav class="tabs wrap" role="tablist" aria-label="Tools">
+  <button role="tab" id="tab-decode" aria-controls="panel-decode" aria-selected="true">1. Decode a bill</button>
+  <button role="tab" id="tab-letter" aria-controls="panel-letter" aria-selected="false" tabindex="-1">2. Write a letter</button>
+  <button role="tab" id="tab-glossary" aria-controls="panel-glossary" aria-selected="false" tabindex="-1">3. Glossary</button>
+</nav>
+
+<main class="wrap">
+  <section id="panel-decode" role="tabpanel" aria-labelledby="tab-decode">
+    <label for="bill-input" class="lead">Paste the line items from your itemized bill or Explanation of Benefits (EOB)</label>
+    <p class="hint">One charge per line. Leave out your name, address, and member ID — they are not needed here.</p>
+    <textarea id="bill-input" rows="10" spellcheck="false" placeholder="03/14/2026  99285  Emergency dept visit      1   $2,450.00&#10;03/14/2026  71046  Chest X-ray 2 views        1     $412.00&#10;Total charges  $2,862.00"></textarea>
+    <div class="row">
+      <button id="analyze" class="primary">Decode bill</button>
+      <button id="sample" class="ghost">Try a sample bill</button>
+      <button id="clear" class="ghost">Clear</button>
+    </div>
+    <div id="results" hidden>
+      <div id="summary" class="summary"></div>
+      <h2>Things to check</h2>
+      <ul id="findings" class="findings"></ul>
+      <h2>Line by line</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Code</th><th>What this kind of charge is</th><th class="num">Units</th><th class="num">Charge</th><th>Notes</th></tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button id="to-letter" class="primary">Draft a letter about these items</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-letter" role="tabpanel" aria-labelledby="tab-letter" hidden>
+    <div class="grid">
+      <form id="letter-form" autocomplete="off">
+        <label>Letter type
+          <select id="letter-type"></select>
+        </label>
+        <p id="letter-help" class="hint"></p>
+        <div id="letter-fields"></div>
+      </form>
+      <div>
+        <label for="letter-output" class="lead">Your draft</label>
+        <p class="hint">Edit freely. Text in [brackets] still needs filling in.</p>
+        <textarea id="letter-output" rows="24" spellcheck="true"></textarea>
+        <div class="row">
+          <button id="copy" class="primary">Copy</button>
+          <button id="download" class="ghost">Download .txt</button>
+          <button id="print" class="ghost">Print</button>
+          <span id="copied" class="hint" role="status"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-glossary" role="tabpanel" aria-labelledby="tab-glossary" hidden>
+    <label for="glossary-search" class="lead">Search billing terms and denial codes</label>
+    <input id="glossary-search" type="search" placeholder="e.g. deductible, CO-45, balance billing">
+    <dl id="glossary-list"></dl>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p><strong>Important:</strong> Bill Decoder is an information and organization tool. It does not provide medical, legal, insurance, or financial advice, and it does not evaluate your care. Code categories are general descriptions, not official code definitions. Flags are prompts for questions to ask, not findings that a bill is wrong. Deadlines and rights vary by plan and state — confirm them with your insurer, your plan documents, or your state insurance regulator.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
