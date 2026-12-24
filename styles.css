@@ -55,3 +55,7 @@ footer { padding-top: 16px; padding-bottom: 40px; border-top: 1px solid var(--li
   .grid { display: block; }
   textarea { border: 0; height: auto; font: 12pt/1.5 serif; }
 }
+a { color: var(--accent); }
+.guide pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; white-space: pre-wrap; font-size: .9rem; }
+.guide .cta { font-weight: 600; }
+footer ul.links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }

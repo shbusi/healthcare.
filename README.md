@@ -21,4 +21,5 @@
 ```sh
 open index.html        # 또는 아무 정적 호스팅(GitHub Pages, Cloudflare Pages)에 그대로 배포
 node test.js           # 파서·점검·편지 테스트
+node build.js          # guides/ 편지 템플릿 페이지 재생성 (app.js의 편지 문구를 바꾼 뒤 실행)
 ```
