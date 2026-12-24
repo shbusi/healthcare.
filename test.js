@@ -1,6 +1,6 @@
 // Run with: node test.js
 const assert = require('assert');
-const { parseBill, analyze, categorize, lookup, LETTERS } = require('./app.js');
+const { parseBill, analyze, categorize, lookup, describe, searchHospitals, LETTERS } = require('./app.js');
 
 const bill = `
 03/14/2026  99285  Emergency dept visit         1   $2,450.00
@@ -42,6 +42,15 @@ assert.ok(lookup('99213').rate > 50 && lookup('99213').rate < 200);
 assert.strictEqual(lookup('ZZZZZ'), null);
 const noLimit = analyze(parseBill('01/02/2026 S9999 Unknown item 5 $50.00'));
 assert.ok(noLimit.findings.some(f => /4 or more units/.test(f.title)));
+
+// Data fetched from government APIs.
+assert.match(describe('J7030'), /saline/i);
+assert.strictEqual(describe('99285'), '');
+assert.match(parsed.lines[4].official, /saline/i);
+const hosp = searchHospitals('advocate lutheran park ridge');
+assert.strictEqual(hosp[0].own, 'N');
+assert.strictEqual(searchHospitals('zzzzqqq').length, 0);
+assert.ok(searchHospitals('general', 8).length === 8);
 
 // Payments explain the gap, so no mismatch finding.
 const paid = analyze(parseBill('01/02/2026 99213 Office visit $200.00\nInsurance payment -$150.00\nBalance due $50.00'));

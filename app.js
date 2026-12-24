@@ -26,6 +26,38 @@
     return { rate: +p[1] || +p[2] || 0, limit: Math.max(+p[3] || 0, +p[4] || 0) };
   }
 
+  // Official HCPCS Level II descriptions and the national hospital list (see tools/fetch-api-data.js).
+  function load(globalName, file) {
+    if (typeof module !== 'undefined' && module.exports) { try { return require(file); } catch (e) { return null; } }
+    return root[globalName] || null;
+  }
+  var HCPCS = load('BILL_HCPCS', './data-hcpcs.js'), HOSPITALS = load('BILL_HOSPITALS', './data-hospitals.js');
+  var hcpcsMap = null, hospitalList = null;
+  function describe(code) {
+    if (!HCPCS || !/^[A-V]\d{4}$/.test(code)) return '';
+    if (!hcpcsMap) { hcpcsMap = {}; HCPCS.rows.split('\n').forEach(function (l) { var i = l.indexOf('\t'); hcpcsMap[l.slice(0, i)] = l.slice(i + 1); }); }
+    return hcpcsMap[code] || '';
+  }
+  function searchHospitals(query, limit) {
+    var words = String(query || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+    if (!HOSPITALS || !words.length) return [];
+    if (!hospitalList) hospitalList = HOSPITALS.rows.split('\n').map(function (l) {
+      var p = l.split('\t');
+      return { name: p[0], city: p[1], state: p[2], own: p[3], key: (p[0] + ' ' + p[1] + ' ' + p[2]).toLowerCase() };
+    });
+    var out = [];
+    for (var i = 0; i < hospitalList.length && out.length < (limit || 8); i++) {
+      var h = hospitalList[i];
+      if (words.every(function (w) { return h.key.indexOf(w) >= 0; })) out.push(h);
+    }
+    return out;
+  }
+  var OWNERSHIP_NOTES = {
+    N: ['a nonprofit hospital', 'Federal tax rules (Internal Revenue Code section 501(r)) require it to have a written financial assistance policy, to publicize it, and to make reasonable efforts to check whether you qualify before taking aggressive collection actions. Ask for the financial assistance application before you pay.'],
+    G: ['a government-owned hospital', 'It is not covered by the federal rule for nonprofit hospitals, but public hospitals usually run their own financial assistance or sliding-scale programs. Ask the billing office.'],
+    P: ['a for-profit hospital', 'Federal tax law does not require it to offer financial assistance, though many for-profit hospitals have discount programs and some states require them. Ask the billing office.']
+  };
+
   function toNumber(s) { return parseFloat(s.replace(/[$,\s]/g, '')); }
 
   function parseBill(text) {
@@ -55,6 +87,7 @@
         charge: Math.max.apply(null, amounts.map(Math.abs)),
         category: categorize(code),
         ref: lookup(code),
+        official: describe(code),
         flags: []
       });
     });
@@ -353,7 +386,7 @@
     ['PR-3', 'Patient responsibility: copay amount.']
   ];
 
-  var api = { parseBill: parseBill, lookup: lookup, categorize: categorize, analyze: analyze, LETTERS: LETTERS, GLOSSARY: GLOSSARY, money: money };
+  var api = { parseBill: parseBill, lookup: lookup, describe: describe, searchHospitals: searchHospitals, categorize: categorize, analyze: analyze, LETTERS: LETTERS, GLOSSARY: GLOSSARY, money: money };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.BillDecoder = api;
 
@@ -424,7 +457,7 @@
     parsed.lines.forEach(function (l) {
       body.appendChild(el('tr', {}, [
         el('td', {}, [l.date || '—']), el('td', {}, [l.code || '—']),
-        el('td', {}, [l.category, l.description ? el('div', { className: 'hint' }, ['Bill says: ' + l.description]) : '']),
+        el('td', {}, [l.category, l.official ? el('div', { className: 'hint' }, ['Official description: ' + l.official]) : '', l.description ? el('div', { className: 'hint' }, ['Bill says: ' + l.description]) : '']),
         el('td', { className: 'num' }, [String(l.units)]), el('td', { className: 'num' }, [money(l.charge)]),
         el('td', { className: 'num' }, [l.ref && l.ref.rate ? money(l.ref.rate * l.units) : '—']),
         el('td', {}, l.flags.map(function (f) { return el('span', { className: 'badge' }, [f]); }))
@@ -499,5 +532,30 @@
   }
   $('glossary-search').addEventListener('input', renderGlossary);
   renderGlossary();
-  if (DATA) $('data-source').textContent = 'Reference figures: ' + DATA.label + ' (public data from the Centers for Medicare & Medicaid Services).';
+  $('data-source').textContent = [DATA, HCPCS, HOSPITALS].filter(Boolean).length
+    ? 'Reference data from US government sources: ' + [DATA, HCPCS, HOSPITALS].filter(Boolean).map(function (d) { return d.label; }).join('; ') + '.' : '';
+
+  // Hospital lookup
+  $('hospital-search').addEventListener('input', function () {
+    var q = $('hospital-search').value.trim(), list = $('hospital-results');
+    list.textContent = ''; $('hospital-note').hidden = true;
+    if (q.length < 3) return;
+    var hits = searchHospitals(q, 8);
+    if (!hits.length) { list.appendChild(el('li', { className: 'hint' }, ['No hospital found. Try the name plus the state, like "general MA".'])); return; }
+    hits.forEach(function (h) {
+      var b = el('button', { type: 'button' }, [h.name + ' — ' + h.city + ', ' + h.state]);
+      b.addEventListener('click', function () {
+        var n = OWNERSHIP_NOTES[h.own];
+        list.textContent = '';
+        $('hospital-search').value = h.name;
+        $('hospital-note').textContent = '';
+        $('hospital-note').appendChild(el('strong', {}, [h.name + ' is ' + n[0] + '.']));
+        $('hospital-note').appendChild(document.createTextNode(' ' + n[1]));
+        $('hospital-note').hidden = false;
+        data.recipient = h.name;
+        renderFields();
+      });
+      list.appendChild(el('li', {}, [b]));
+    });
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -33,6 +33,13 @@
       <button id="sample" class="ghost">Try a sample bill</button>
       <button id="clear" class="ghost">Clear</button>
     </div>
+    <div class="hospital">
+      <label for="hospital-search" class="lead">Which hospital sent the bill? (optional)</label>
+      <p class="hint">Find out whether it is a nonprofit, which affects your right to financial assistance.</p>
+      <input id="hospital-search" type="search" placeholder="Hospital name, plus city or state" autocomplete="off">
+      <ul id="hospital-results" class="hospital-results"></ul>
+      <p id="hospital-note" class="note" hidden></p>
+    </div>
     <div id="results" hidden>
       <div id="summary" class="summary"></div>
       <h2>Things to check</h2>
@@ -91,6 +98,8 @@
   <p><strong>Important:</strong> Bill Decoder is an information and organization tool. It does not provide medical, legal, insurance, or financial advice, and it does not evaluate your care. Code categories are general descriptions, not official code definitions. Flags are prompts for questions to ask, not findings that a bill is wrong. Deadlines and rights vary by plan and state — confirm them with your insurer, your plan documents, or your state insurance regulator. Medicare figures are national reference amounts, not what you or your insurer owe. <span id="data-source"></span></p>
 </footer>
 <script src="data.js"></script>
+<script src="data-hcpcs.js"></script>
+<script src="data-hospitals.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
