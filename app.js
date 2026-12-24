@@ -52,6 +52,34 @@
     }
     return out;
   }
+  // Insurer claim denial and appeal counts (see tools/build-insurers.py).
+  var INSURERS = load('BILL_INSURERS', './data-insurers.js'), insurerList = null;
+  function insurers() {
+    if (!insurerList) insurerList = !INSURERS ? [] : INSURERS.rows.split('\n').map(function (l) {
+      var p = l.split('\t');
+      return { state: p[0], name: p[1], received: +p[2], denied: +p[3], filed: p[4] === '' ? null : +p[4], won: p[5] === '' ? null : +p[5],
+        key: (p[1] + ' ' + p[0]).toLowerCase() };
+    });
+    return insurerList;
+  }
+  function searchInsurers(query, limit) {
+    var words = String(query || '').toLowerCase().split(/[\s,]+/).filter(Boolean);
+    if (!words.length) return [];
+    return insurers().filter(function (i) { return words.every(function (w) { return i.key.indexOf(w) >= 0; }); }).slice(0, limit || 8);
+  }
+  function pct(a, b) { var v = a / b * 100; return (v < 1 ? v.toFixed(1) : Math.round(v)) + '%'; }
+  function insurerNote(i) {
+    var all = insurers().filter(function (x) { return x.filed != null && x.won != null && x.filed > 0; });
+    var sum = function (k) { return all.reduce(function (a, x) { return a + x[k]; }, 0); };
+    var text = i.name + ' (' + i.state + ') denied ' + pct(i.denied, i.received) + ' of in-network claims in its HealthCare.gov marketplace plans (' +
+      i.denied.toLocaleString('en-US') + ' of ' + i.received.toLocaleString('en-US') + ').';
+    if (i.filed != null) text += ' Members appealed ' + i.filed.toLocaleString('en-US') + ' of those denials' +
+      (i.won != null && i.filed > 0 ? ', and ' + pct(i.won, i.filed) + ' of the appeals were overturned.' : '.');
+    if (all.length) text += ' Across all reporting insurers, only ' + pct(sum('filed'), sum('denied')) + ' of denials were appealed, and ' +
+      pct(sum('won'), sum('filed')) + ' of appeals were overturned.';
+    return text + ' Figures are reported by insurers to the federal government and count denials for any reason.';
+  }
+
   var OWNERSHIP_NOTES = {
     N: ['a nonprofit hospital', 'Federal tax rules (Internal Revenue Code section 501(r)) require it to have a written financial assistance policy, to publicize it, and to make reasonable efforts to check whether you qualify before taking aggressive collection actions. Ask for the financial assistance application before you pay.'],
     G: ['a government-owned hospital', 'It is not covered by the federal rule for nonprofit hospitals, but public hospitals usually run their own financial assistance or sliding-scale programs. Ask the billing office.'],
@@ -386,7 +414,7 @@
     ['PR-3', 'Patient responsibility: copay amount.']
   ];
 
-  var api = { parseBill: parseBill, lookup: lookup, describe: describe, searchHospitals: searchHospitals, categorize: categorize, analyze: analyze, LETTERS: LETTERS, GLOSSARY: GLOSSARY, money: money };
+  var api = { parseBill: parseBill, lookup: lookup, describe: describe, searchHospitals: searchHospitals, searchInsurers: searchInsurers, insurerNote: insurerNote, categorize: categorize, analyze: analyze, LETTERS: LETTERS, GLOSSARY: GLOSSARY, money: money };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.BillDecoder = api;
 
@@ -478,6 +506,7 @@
     var def = LETTERS[typeSel.value], box = $('letter-fields');
     $('letter-help').textContent = def.help;
     box.textContent = '';
+    if (typeSel.value === 'appeal' && insurers().length) box.appendChild(insurerLookup());
     COMMON.concat(def.fields).forEach(function (f) {
       var input;
       if (f[2] === 'textarea') input = el('textarea', { rows: 5 });
@@ -490,6 +519,24 @@
       box.appendChild(el('label', {}, [f[1], input]));
     });
     renderLetter();
+  }
+  function insurerLookup() {
+    var input = el('input', { type: 'search', placeholder: 'Insurer name, plus state (e.g. "blue TX")', autocomplete: 'off' });
+    var list = el('ul', { className: 'hospital-results' });
+    var wrap = el('div', { className: 'lookup' }, [el('label', {}, ['How often does your insurer deny claims? (marketplace plans, optional)', input]), list]);
+    if (data.insurerNote) wrap.appendChild(el('p', { className: 'note' }, [data.insurerNote]));
+    input.addEventListener('input', function () {
+      list.textContent = '';
+      if (input.value.trim().length < 2) return;
+      var hits = searchInsurers(input.value, 8);
+      if (!hits.length) list.appendChild(el('li', { className: 'hint' }, ['Not found. Only insurers selling on HealthCare.gov are listed.']));
+      hits.forEach(function (i) {
+        var b = el('button', { type: 'button' }, [i.name + ' — ' + i.state]);
+        b.addEventListener('click', function () { data.recipient = i.name; data.insurerNote = insurerNote(i); renderFields(); });
+        list.appendChild(el('li', {}, [b]));
+      });
+    });
+    return wrap;
   }
   function renderLetter() { $('letter-output').value = LETTERS[typeSel.value].build(data); }
   typeSel.addEventListener('change', renderFields);
@@ -532,8 +579,8 @@
   }
   $('glossary-search').addEventListener('input', renderGlossary);
   renderGlossary();
-  $('data-source').textContent = [DATA, HCPCS, HOSPITALS].filter(Boolean).length
-    ? 'Reference data from US government sources: ' + [DATA, HCPCS, HOSPITALS].filter(Boolean).map(function (d) { return d.label; }).join('; ') + '.' : '';
+  $('data-source').textContent = [DATA, HCPCS, HOSPITALS, INSURERS].filter(Boolean).length
+    ? 'Reference data from US government sources: ' + [DATA, HCPCS, HOSPITALS, INSURERS].filter(Boolean).map(function (d) { return d.label; }).join('; ') + '.' : '';
 
   // Hospital lookup
   $('hospital-search').addEventListener('input', function () {

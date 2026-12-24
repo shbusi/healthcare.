@@ -63,3 +63,4 @@ footer ul.links { list-style: none; padding: 0; display: flex; flex-wrap: wrap; 
 .hospital-results { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
 .hospital-results button { width: 100%; text-align: left; font: inherit; padding: 8px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .note { margin: 10px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--info-bg); color: var(--info-ink); }
+.lookup { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

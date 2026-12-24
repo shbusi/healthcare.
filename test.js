@@ -1,6 +1,6 @@
 // Run with: node test.js
 const assert = require('assert');
-const { parseBill, analyze, categorize, lookup, describe, searchHospitals, LETTERS } = require('./app.js');
+const { searchInsurers, insurerNote, parseBill, analyze, categorize, lookup, describe, searchHospitals, LETTERS } = require('./app.js');
 
 const bill = `
 03/14/2026  99285  Emergency dept visit         1   $2,450.00
@@ -51,6 +51,10 @@ const hosp = searchHospitals('advocate lutheran park ridge');
 assert.strictEqual(hosp[0].own, 'N');
 assert.strictEqual(searchHospitals('zzzzqqq').length, 0);
 assert.ok(searchHospitals('general', 8).length === 8);
+
+const ins = searchInsurers('sanford sd');
+assert.strictEqual(ins.length, 1);
+assert.match(insurerNote(ins[0]), /denied 3% of in-network claims .*only 0\.\d% of denials were appealed, and \d+% of appeals were overturned/);
 
 // Payments explain the gap, so no mismatch finding.
 const paid = analyze(parseBill('01/02/2026 99213 Office visit $200.00\nInsurance payment -$150.00\nBalance due $50.00'));

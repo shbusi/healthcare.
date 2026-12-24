@@ -10,7 +10,7 @@
    - **메디케어 기준가 비교** (CMS 의사 수가표의 전국 기준 금액을 줄마다 표시하고 합계를 청구액과 비교)
    - **공식 코드 설명** (약품·물품 등 문자로 시작하는 코드), **병원 조회** (비영리 여부와 재정 지원 의무 안내)
    - 응급·구급차 청구에 대한 No Surprises Act 안내, EOB 대조, 재정 지원 안내
-2. **Write a letter** — 편지 5종: 항목별 청구서 요청, 청구 오류 이의 제기, 가격 인하 요청(메디케어 기준가 자동 삽입), 보험 거절 이의신청(사유 5종), 재정 지원·분할 납부 요청. 표시된 항목이 이의 제기 편지에 자동으로 들어갑니다.
+2. **Write a letter** — 편지 5종: 항목별 청구서 요청, 청구 오류 이의 제기, 가격 인하 요청(메디케어 기준가 자동 삽입), 보험 거절 이의신청(사유 5종), 재정 지원·분할 납부 요청. 표시된 항목이 이의 제기 편지에 자동으로 들어갑니다. 보험 거절 이의신청에서는 보험사를 검색해 그 보험사의 거절률과 이의신청 번복률을 볼 수 있습니다.
 3. **Glossary** — 청구 용어와 자주 나오는 거절 코드(CO-45, CO-50, PR-1 등) 검색.
 
 ## 설계 원칙
@@ -31,12 +31,15 @@
 | HCPCS Level II 설명 (NLM Clinical Tables API) | 약품·물품·구급차 코드 7,449개의 공식 설명 → `data-hcpcs.js` | 분기 |
 | Hospital General Information (CMS Provider Data API) | 병원 5,435곳의 이름·소재지·소유 형태 → `data-hospitals.js` | 분기 |
 
+| Transparency in Coverage PUF (CMS 거래소 공개 파일) | 보험사 134곳(29개 주)의 청구 거절 건수, 이의신청 건수와 번복 건수 → `data-insurers.js` | 연 1회 |
+
 위 두 줄은 API로 받습니다: `node tools/fetch-api-data.js` (프록시 환경에서는 앞에 `NODE_USE_ENV_PROXY=1`).
 
 - 코드와 CMS가 정한 숫자만 담았고, 코드 설명문은 복사하지 않았습니다. 다만 CMS 파일에는 CPT 코드가 AMA 저작물이라는 고지가 붙어 있으므로, 상업 서비스로 공개하기 전에 AMA 라이선스 필요 여부를 확인해야 합니다.
 - 메디케어 수가는 의사 진료비 기준입니다. 병원 시설 사용료(OPPS)와 검사실 수가(CLFS)는 아직 넣지 않아, 검사 코드에는 기준가가 표시되지 않습니다.
 
 ```sh
+python3 tools/build-insurers.py transparency-in-coverage-puf.xlsx "출처 표시 문구"   # openpyxl 필요
 node tools/build-data.js PPRRVU2027_Jan.csv MCR_MUE_PractitionerServices_*.csv MCR_MUE_OutpatientHospitalServices_*.csv "출처 표시 문구"
 ```
 
