@@ -7,6 +7,7 @@ const PAGES = {
   itemized: ['itemized-bill-request-letter', 'Itemized medical bill request letter', 'A free template for asking a hospital or clinic for an itemized bill with billing codes before you pay.'],
   dispute: ['medical-bill-dispute-letter', 'Medical bill dispute letter', 'A free template for questioning duplicate charges, wrong quantities, or services you did not receive.'],
   appeal: ['insurance-denial-appeal-letter', 'Health insurance denial appeal letter', 'A free template for an internal appeal of a denied claim. The tool also covers surprise bills, prior authorization, and coding errors.'],
+  negotiate: ['medical-bill-negotiation-letter', 'Medical bill negotiation letter', 'A free template for asking a hospital or clinic to lower a bill, using a reference price such as the Medicare rate.'],
   assistance: ['financial-assistance-request-letter', 'Hospital financial assistance request letter', 'A free template for asking about charity care, discounts, and an interest-free payment plan.']
 };
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -11,6 +11,21 @@
   var TOTAL_RE = /\b(total|balance|amount due|you owe|patient responsibility)\b/i;
   var CREDIT_RE = /\b(payment|paid|adjustment|discount|write[- ]?off|credit)\b/i;
 
+  // Public CMS reference data (see tools/build-data.js). Optional: the tool still works without it.
+  var DATA = (typeof module !== 'undefined' && module.exports)
+    ? (function () { try { return require('./data.js'); } catch (e) { return null; } })()
+    : root.BILL_DATA;
+  var refMap = null;
+  function lookup(code) {
+    if (!DATA || !code) return null;
+    if (!refMap) { refMap = {}; DATA.rows.split('\n').forEach(function (l) { var p = l.split(','); refMap[p[0]] = p; }); }
+    var p = refMap[code];
+    if (!p) return null;
+    // rate: Medicare physician fee schedule national amount (office setting if available, else facility setting).
+    // limit: the higher of Medicare's practitioner and outpatient-hospital daily unit limits.
+    return { rate: +p[1] || +p[2] || 0, limit: Math.max(+p[3] || 0, +p[4] || 0) };
+  }
+
   function toNumber(s) { return parseFloat(s.replace(/[$,\s]/g, '')); }
 
   function parseBill(text) {
@@ -39,6 +54,7 @@
         units: units || 1,
         charge: Math.max.apply(null, amounts.map(Math.abs)),
         category: categorize(code),
+        ref: lookup(code),
         flags: []
       });
     });
@@ -116,7 +132,19 @@
       'Visit codes come in levels, and higher levels cost more. You can ask the provider what in your record supports the level billed (' +
       highLevel.map(function (l) { return l.code; }).join(', ') + ').');
 
-    var manyUnits = lines.filter(function (l) { return l.units >= 4; });
+    // Units per code per day against Medicare's daily unit limit.
+    Object.keys(seen).forEach(function (k) {
+      var g = seen[k], ref = g[0].ref;
+      var total = g.reduce(function (a, l) { return a + l.units; }, 0);
+      if (ref && ref.limit && total > ref.limit) {
+        g.forEach(function (l) { l.flags.push('Above usual daily limit'); });
+        add('check', 'Code ' + g[0].code + ' is billed ' + total + ' units' + (g[0].date ? ' on ' + g[0].date : '') +
+          '; Medicare normally allows at most ' + ref.limit + ' per day',
+          'Medicare publishes a maximum number of units it expects for each code on one day. Billing above it is sometimes justified, but it is a strong reason to ask the billing office to confirm the quantity.');
+      }
+    });
+
+    var manyUnits = lines.filter(function (l) { return l.units >= 4 && !(l.ref && l.ref.limit); });
     manyUnits.forEach(function (l) { l.flags.push('Check quantity'); });
     if (manyUnits.length) add('check', 'Some lines bill 4 or more units',
       'Drugs and timed services are often billed in multiple units, but quantity typos happen. Confirm the units match what you received.');
@@ -142,13 +170,19 @@
     if (lines.some(function (l) { return /^A0\d{3}$/.test(l.code); })) add('info', 'An ambulance charge is listed',
       'Air ambulance bills are covered by the No Surprises Act; ground ambulance bills are not covered federally, though some states have their own protections.');
 
+    var bench = lines.filter(function (l) { return l.ref && l.ref.rate; });
+    var benchCharge = bench.reduce(function (a, l) { return a + l.charge; }, 0);
+    var benchRate = bench.reduce(function (a, l) { return a + l.ref.rate * l.units; }, 0);
+    if (bench.length) add('info', 'Medicare would pay clinicians about ' + money(benchRate) + ' for ' + bench.length + ' of these lines; you were charged ' + money(benchCharge),
+      'These are national Medicare physician fee schedule amounts. Hospitals also bill a separate facility fee that this figure does not include, and private insurers usually pay more than Medicare. Even so, the Medicare rate is a widely used reference point when asking for a lower price.');
+
     if (lines.length) {
       add('info', 'Compare this bill with your Explanation of Benefits (EOB)',
         'If you have insurance, the amount you owe should match the "patient responsibility" on the EOB from your insurer. Do not pay more than that without asking why.');
       add('info', 'Ask about financial assistance before paying',
         'Nonprofit hospitals are required to have a financial assistance (charity care) policy. If you are uninsured or paying yourself, you can also ask for the self-pay rate, and you may dispute a bill that is $400 or more above your Good Faith Estimate.');
     }
-    return { findings: findings, sum: sum, flagged: lines.filter(function (l) { return l.flags.length; }) };
+    return { findings: findings, sum: sum, benchCount: bench.length, benchCharge: benchCharge, benchRate: benchRate, flagged: lines.filter(function (l) { return l.flags.length; }) };
   }
 
   // ---------- Letters ----------
@@ -248,6 +282,20 @@
         ], sign(d), ['', 'Enclosures: [denial letter, medical records, letter from clinician]']).join('\n');
       }
     },
+    negotiate: {
+      label: 'Ask for a lower price',
+      help: 'Use when you are paying yourself or have a large balance. Providers often accept less than the billed charge, especially with a reference price.',
+      fields: [['amount', 'Amount billed'], ['benchmark', 'Reference price (optional)', 'textarea']],
+      build: function (d) {
+        var b = (d.benchmark || '').trim();
+        return head(d, 'Request for price adjustment').concat([
+          'I received a bill of ' + v(d, 'amount', 'amount') + ' for the services referenced above. I am asking you to reduce this balance to a fair and reasonable amount.', '',
+          b || '[Add a reference price if you have one - for example, the Medicare rate for the same services, or the price in your Good Faith Estimate.]', '',
+          'I understand that billed charges are often well above what insurers and Medicare pay for the same services. I am prepared to pay a fair amount promptly once we agree on it.', '',
+          'Please send me a revised statement or contact me to discuss. I ask that this account be placed on hold and not be referred to collections while this request is under review.'
+        ], sign(d)).join('\n');
+      }
+    },
     assistance: {
       label: 'Ask for financial assistance or a payment plan',
       help: 'Send to the hospital or provider billing office. Nonprofit hospitals must have a written financial assistance policy.',
@@ -305,7 +353,7 @@
     ['PR-3', 'Patient responsibility: copay amount.']
   ];
 
-  var api = { parseBill: parseBill, categorize: categorize, analyze: analyze, LETTERS: LETTERS, GLOSSARY: GLOSSARY, money: money };
+  var api = { parseBill: parseBill, lookup: lookup, categorize: categorize, analyze: analyze, LETTERS: LETTERS, GLOSSARY: GLOSSARY, money: money };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   root.BillDecoder = api;
 
@@ -324,7 +372,7 @@
     '03/14/2026  71046  Chest X-ray 2 views          1     $412.00',
     '03/14/2026  80053  Comprehensive metabolic panel 1    $189.00',
     '03/14/2026  80053  Comprehensive metabolic panel 1    $189.00',
-    '03/14/2026  96360  IV hydration                 1     $365.00',
+    '03/14/2026  96360  IV hydration                 3     $365.00',
     '03/14/2026  J7030  Normal saline 1000cc         6     $342.00',
     '03/14/2026  Pharmacy                                   $96.50',
     'Total charges                                       $4,143.50'
@@ -358,7 +406,8 @@
 
     var summary = $('summary'); summary.textContent = '';
     [[String(parsed.lines.length), 'charges found'], [money(result.sum), 'sum of listed charges'],
-     [String(result.flagged.length), 'lines worth a question']].forEach(function (s) {
+     [String(result.flagged.length), 'lines worth a question']]
+      .concat(result.benchCount ? [[money(result.benchRate), 'Medicare clinician rate for ' + result.benchCount + ' lines']] : []).forEach(function (s) {
       summary.appendChild(el('div', { className: 'stat' }, [el('b', {}, [s[0]]), el('span', {}, [s[1]])]));
     });
 
@@ -377,6 +426,7 @@
         el('td', {}, [l.date || '—']), el('td', {}, [l.code || '—']),
         el('td', {}, [l.category, l.description ? el('div', { className: 'hint' }, ['Bill says: ' + l.description]) : '']),
         el('td', { className: 'num' }, [String(l.units)]), el('td', { className: 'num' }, [money(l.charge)]),
+        el('td', { className: 'num' }, [l.ref && l.ref.rate ? money(l.ref.rate * l.units) : '—']),
         el('td', {}, l.flags.map(function (f) { return el('span', { className: 'badge' }, [f]); }))
       ]));
     });
@@ -419,6 +469,11 @@
     }).join('\n');
     var dates = lastResult.flagged.map(function (l) { return l.date; }).filter(function (d, i, a) { return d && a.indexOf(d) === i; });
     if (!data.dos && dates.length) data.dos = dates.join(', ');
+    if (lastResult.benchCount) {
+      data.benchmark = 'For reference, the national Medicare physician fee schedule amount for ' + lastResult.benchCount +
+        ' of the billed services totals about ' + money(lastResult.benchRate) + ', compared with ' + money(lastResult.benchCharge) + ' charged for them.';
+      if (!data.amount) data.amount = money(lastResult.sum);
+    }
     typeSel.value = 'dispute';
     renderFields(); showTab('letter'); window.scrollTo(0, 0);
   });
@@ -444,4 +499,5 @@
   }
   $('glossary-search').addEventListener('input', renderGlossary);
   renderGlossary();
+  if (DATA) $('data-source').textContent = 'Reference figures: ' + DATA.label + ' (public data from the Centers for Medicare & Medicaid Services).';
 })(typeof window !== 'undefined' ? window : globalThis);
